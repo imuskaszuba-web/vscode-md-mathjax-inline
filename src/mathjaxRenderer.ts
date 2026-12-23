@@ -8,7 +8,6 @@ import { AllPackages } from "mathjax-full/js/input/tex/AllPackages.js";
 // Configuration
 const MAX_CACHE_ENTRIES = 500;
 const BASE_EX_IN_PX = 8.2;
-const MAX_INLINE_HEIGHT_PX = 36;
 const MIN_SVG_HEIGHT_PX = 12;
 
 // Function definitions
@@ -27,8 +26,8 @@ export class MathJaxSvgRenderer {
     constructor() {
         RegisterHTMLHandler(this.adaptor);
         const texInput = new TeX({ packages: AllPackages });
-        // fontCache: "none" embeds glyph paths directly into each SVG so data URIs render standalone.
-        const svgOutput = new SVG({ fontCache: "none" });
+        // fontCache: "local" embeds a self-contained <defs> per SVG while avoiding repeated glyph paths.
+        const svgOutput = new SVG({ fontCache: "local" });
         this.mathDocument = mathjax.document("", {
             InputJax: texInput,
             OutputJax: svgOutput
@@ -48,9 +47,10 @@ export class MathJaxSvgRenderer {
         display: boolean,
         color: string,
         scale: number,
-        clampHeightForInline: boolean
+        maxHeightPx: number | null
     ): RenderResult | null {
-        const cacheKey = `${display ? "D" : "I"}|${color}|${scale.toFixed(2)}|${clampHeightForInline ? "C" : "F"}|${tex}`;
+        const capTag = maxHeightPx === null ? "F" : `C${Math.round(maxHeightPx)}`;
+        const cacheKey = `${display ? "D" : "I"}|${color}|${scale.toFixed(2)}|${capTag}|${tex}`;
         const cached = this.cache.get(cacheKey);
         if (cached) {
             return cached;
@@ -59,7 +59,9 @@ export class MathJaxSvgRenderer {
         try {
             const node = this.mathDocument.convert(tex, { display });
             const containerHtml = this.adaptor.innerHTML(node);
-            const svgMatch = /<svg[\s\S]*?<\/svg>/.exec(containerHtml);
+            // Use greedy match so formulas with nested <svg> elements (e.g. \tag, \left|\frac{}{}\right|)
+            // are captured up to the outermost closing </svg> rather than truncated at the first inner </svg>.
+            const svgMatch = /<svg[\s\S]*<\/svg>/.exec(containerHtml);
             if (!svgMatch) {
                 return null;
             }
@@ -70,17 +72,27 @@ export class MathJaxSvgRenderer {
                 return null;
             }
 
-            const widthEx = parseExAttribute(svgMarkup, "width") ?? 2;
-            const heightEx = parseExAttribute(svgMarkup, "height") ?? 1.8;
-            const verticalAlignEx = parseVerticalAlignEx(svgMarkup);
+            const openTagMatch = /^<svg[^>]*>/.exec(svgMarkup);
+            if (!openTagMatch) {
+                return null;
+            }
+            const originalOpenTag = openTagMatch[0];
+
+            // For tagged equations (\tag{...}), MathJax sets width="100%" and puts real width in style="min-width: Xex".
+            const widthEx =
+                parseExAttribute(originalOpenTag, "width") ??
+                parseMinWidthEx(originalOpenTag) ??
+                2;
+            const heightEx = parseExAttribute(originalOpenTag, "height") ?? 1.8;
+            const verticalAlignEx = parseVerticalAlignEx(originalOpenTag);
 
             let heightPx = Math.max(MIN_SVG_HEIGHT_PX, heightEx * BASE_EX_IN_PX * scale);
             let widthPx = Math.max(MIN_SVG_HEIGHT_PX * 0.5, widthEx * BASE_EX_IN_PX * scale);
             let verticalAlignPx = verticalAlignEx * BASE_EX_IN_PX * scale;
 
-            if (clampHeightForInline && heightPx > MAX_INLINE_HEIGHT_PX) {
-                const ratio = MAX_INLINE_HEIGHT_PX / heightPx;
-                heightPx = MAX_INLINE_HEIGHT_PX;
+            if (maxHeightPx !== null && heightPx > maxHeightPx) {
+                const ratio = maxHeightPx / heightPx;
+                heightPx = maxHeightPx;
                 widthPx = widthPx * ratio;
                 verticalAlignPx = verticalAlignPx * ratio;
             }
@@ -89,14 +101,21 @@ export class MathJaxSvgRenderer {
             const roundedHeight = Number(heightPx.toFixed(1));
             const roundedVerticalAlign = Number(verticalAlignPx.toFixed(1));
 
-            svgMarkup = svgMarkup
+            let updatedOpenTag = originalOpenTag
                 .replace(/\bwidth="[^"]*"/, `width="${roundedWidth}px"`)
-                .replace(/\bheight="[^"]*"/, `height="${roundedHeight}px"`)
-                .replace(/currentColor/g, color);
+                .replace(/\bheight="[^"]*"/, `height="${roundedHeight}px"`);
 
-            if (!svgMarkup.includes("xmlns=")) {
-                svgMarkup = svgMarkup.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
+            if (!updatedOpenTag.includes("xmlns=")) {
+                updatedOpenTag = updatedOpenTag.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
             }
+            if (svgMarkup.includes("xlink:href") && !updatedOpenTag.includes("xmlns:xlink=")) {
+                updatedOpenTag = updatedOpenTag.replace("<svg", '<svg xmlns:xlink="http://www.w3.org/1999/xlink"');
+            }
+
+            svgMarkup = (updatedOpenTag + svgMarkup.slice(originalOpenTag.length)).replace(
+                /currentColor/g,
+                color
+            );
 
             const base64 = Buffer.from(svgMarkup, "utf8").toString("base64");
             const result: RenderResult = {
@@ -124,9 +143,9 @@ export class MathJaxSvgRenderer {
     }
 }
 
-function parseExAttribute(svg: string, attrName: "width" | "height"): number | null {
+function parseExAttribute(openTag: string, attrName: "width" | "height"): number | null {
     const pattern = new RegExp(`\\b${attrName}="([\\d.]+)ex"`);
-    const match = pattern.exec(svg);
+    const match = pattern.exec(openTag);
     if (!match) {
         return null;
     }
@@ -134,8 +153,17 @@ function parseExAttribute(svg: string, attrName: "width" | "height"): number | n
     return Number.isFinite(parsed) ? parsed : null;
 }
 
-function parseVerticalAlignEx(svg: string): number {
-    const match = /vertical-align:\s*([+-]?[\d.]+)ex/.exec(svg);
+function parseMinWidthEx(openTag: string): number | null {
+    const match = /min-width:\s*([\d.]+)ex/.exec(openTag);
+    if (!match) {
+        return null;
+    }
+    const parsed = Number.parseFloat(match[1]);
+    return Number.isFinite(parsed) ? parsed : null;
+}
+
+function parseVerticalAlignEx(openTag: string): number {
+    const match = /vertical-align:\s*([+-]?[\d.]+)ex/.exec(openTag);
     if (!match) {
         return 0;
     }

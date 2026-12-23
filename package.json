@@ -1,0 +1,99 @@
+{
+  "name": "vscode-md-mathjax-inline",
+  "displayName": "Markdown MathJax Inline Renderer",
+  "description": "Offline MathJax 3 inline SVG rendering and hover preview for VS Code's native Markdown editor.",
+  "version": "0.1.1",
+  "publisher": "ImusKaszuba",
+  "icon": "icon.png",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+  "type": "git",
+  "url": "https://github.com/imuskaszuba-web/vscode-md-mathjax-inline.git"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "Visualization"
+  ],
+  "activationEvents": [
+    "onLanguage:markdown"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "mdMathjaxInline.toggleInlineRender",
+        "title": "MathJax Inline: Toggle Inline Rendering"
+      },
+      {
+        "command": "mdMathjaxInline.clearCache",
+        "title": "MathJax Inline: Clear Render Cache"
+      }
+    ],
+    "configuration": {
+      "title": "Markdown MathJax Inline",
+      "properties": {
+        "mdMathjaxInline.enableInlineRender": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable inline SVG rendering for formulas in the native Markdown editor when the cursor is outside the formula."
+        },
+        "mdMathjaxInline.enableHoverPreview": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable rendered SVG formula preview on hover for both inline and block math."
+        },
+        "mdMathjaxInline.inlineBlockMath": {
+          "type": "boolean",
+          "default": false,
+          "description": "Also apply inline SVG decoration to single-line block math ($$...$$). Multi-line block math always uses hover preview to avoid fixed line-height clipping."
+        },
+        "mdMathjaxInline.unfoldMode": {
+          "type": "string",
+          "enum": [
+            "formula",
+            "line"
+          ],
+          "default": "formula",
+          "description": "When to unfold rendered formulas back to raw LaTeX: 'formula' unfolds only the formula touched by the cursor, 'line' unfolds all formulas on the active cursor line."
+        },
+        "mdMathjaxInline.scale": {
+          "type": "number",
+          "default": 1.05,
+          "minimum": 0.5,
+          "maximum": 3.0,
+          "description": "Scale factor applied to inline rendered SVG formulas."
+        },
+        "mdMathjaxInline.hoverScale": {
+          "type": "number",
+          "default": 1.35,
+          "minimum": 0.5,
+          "maximum": 4.0,
+          "description": "Scale factor applied to hover preview SVG formulas."
+        },
+        "mdMathjaxInline.debounceMs": {
+          "type": "number",
+          "default": 180,
+          "minimum": 50,
+          "maximum": 2000,
+          "description": "Debounce interval in milliseconds before re-rendering formulas after document edits."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "mathjax-full": "^3.2.2"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "@types/vscode": "^1.85.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.7.2"
+  }
+}

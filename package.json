@@ -1,10 +1,10 @@
 {
-  "name": "vscode-md-mathjax-inline",
-  "displayName": "Markdown MathJax Inline Renderer",
+  "name": "vscode-md-math-inline",
+  "displayName": "Markdown Formula Inline Renderer",
   "description": "Offline MathJax 3 inline SVG rendering and hover preview for VS Code's native Markdown editor.",
-  "version": "0.1.1",
+  "version": "0.1.3",
   "publisher": "ImusKaszuba",
-  "icon": "icon.png",
+  "icon": "src/icon.png",
   "license": "SEE LICENSE IN LICENSE",
   "repository": {
   "type": "git",
@@ -25,15 +25,15 @@
     "commands": [
       {
         "command": "mdMathjaxInline.toggleInlineRender",
-        "title": "MathJax Inline: Toggle Inline Rendering"
+        "title": "Formula Inline: Toggle Inline Rendering"
       },
       {
         "command": "mdMathjaxInline.clearCache",
-        "title": "MathJax Inline: Clear Render Cache"
+        "title": "Formula Inline: Clear Render Cache"
       }
     ],
     "configuration": {
-      "title": "Markdown MathJax Inline",
+      "title": "Markdown Formula Inline",
       "properties": {
         "mdMathjaxInline.enableInlineRender": {
           "type": "boolean",
@@ -47,7 +47,7 @@
         },
         "mdMathjaxInline.inlineBlockMath": {
           "type": "boolean",
-          "default": false,
+          "default": true,
           "description": "Also apply inline SVG decoration to single-line block math ($$...$$). Multi-line block math always uses hover preview to avoid fixed line-height clipping."
         },
         "mdMathjaxInline.unfoldMode": {
@@ -58,6 +58,11 @@
           ],
           "default": "formula",
           "description": "When to unfold rendered formulas back to raw LaTeX: 'formula' unfolds only the formula touched by the cursor, 'line' unfolds all formulas on the active cursor line."
+        },
+        "mdMathjaxInline.livePreviewWhileEditing": {
+          "type": "boolean",
+          "default": true,
+          "description": "Display a live rendered SVG preview next to the raw LaTeX source while editing a formula, retaining the last valid preview during incomplete input."
         },
         "mdMathjaxInline.scale": {
           "type": "number",
@@ -79,6 +84,30 @@
           "minimum": 50,
           "maximum": 2000,
           "description": "Debounce interval in milliseconds before re-rendering formulas after document edits."
+        },
+        "mdMathjaxInline.enableImageHoverPreview": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable image preview on hover for Markdown and HTML image links."
+        },
+        "mdMathjaxInline.enableImageGutterIcon": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show a small thumbnail in the editor gutter for lines containing local image links."
+        },
+        "mdMathjaxInline.imageHoverMaxWidth": {
+          "type": "number",
+          "default": 640,
+          "minimum": 100,
+          "maximum": 1600,
+          "description": "Maximum display width in pixels for hovered image previews (small images are not upscaled)."
+        },
+        "mdMathjaxInline.imageHoverMaxHeight": {
+          "type": "number",
+          "default": 640,
+          "minimum": 100,
+          "maximum": 1200,
+          "description": "Maximum display height in pixels for hovered image previews."
         }
       }
     }
